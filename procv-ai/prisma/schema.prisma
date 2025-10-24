@@ -1,0 +1,157 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Core user/auth models (NextAuth compatible)
+model User {
+  id            String     @id @default(cuid())
+  name          String?
+  email         String?    @unique
+  emailVerified DateTime?
+  image         String?
+
+  resumes       Resume[]
+  portfolios    Portfolio[]
+  subscriptions Subscription[]
+  scoreHistory  ScoreHistory[]
+
+  accounts      Account[]
+  sessions      Session[]
+
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// App domain models
+model Resume {
+  id             String        @id @default(cuid())
+  userId         String
+  title          String
+  data           Json          // structured resume JSON (sections, items)
+  templateKey    String        // which template is used
+  atsScore       Int?          // last computed ATS score
+  atsReport      Json?         // last full report
+  language       String        @default("en")
+  isPublic       Boolean       @default(false)
+  shareSlug      String?       @unique
+
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scoreHistory   ScoreHistory[]
+
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Portfolio {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  about       String?
+  isPublic    Boolean  @default(false)
+  shareSlug   String?  @unique
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projects    Project[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Project {
+  id           String    @id @default(cuid())
+  portfolioId  String
+  title        String
+  description  String?
+  imageUrl     String?
+  linkUrl      String?
+  category     String?
+
+  portfolio    Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Template {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  category    String
+  previewUrl  String?
+  config      Json     // render configuration (fonts, spacing, layout)
+  isPremium   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Subscription {
+  id             String    @id @default(cuid())
+  userId         String
+  plan           String    // free, premium
+  status         String    // active, past_due, canceled
+  provider       String?   // stripe, paypal
+  providerRef    String?   @unique
+  currentPeriodEnd DateTime?
+
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model ScoreHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  resumeId  String
+  score     Int
+  report    Json?
+  jobText   String?  // optional job description compared
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resume Resume @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+}
+
+// Optional for email verification if enabling Email provider
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
